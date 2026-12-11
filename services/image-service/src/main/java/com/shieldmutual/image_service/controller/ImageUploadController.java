@@ -1,0 +1,139 @@
+
+package com.shieldmutual.image_service.controller;
+
+import com.shieldmutual.image_service.service.ImageStorageService;
+import com.shieldmutual.image_service.entity.ImageMetadata;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.util.Map;
+import java.util.Set;
+
+@RestController
+@RequestMapping("/api/images")
+public class ImageUploadController {
+
+    private static final Logger logger =
+            LoggerFactory.getLogger(ImageUploadController.class);
+    private static final long MAX_FILE_SIZE = 5 * 1024 * 1024;
+
+    private static final Set<String> ALLOWED_TYPES =
+            Set.of("image/jpeg", "image/png");
+
+    private final ImageStorageService imageStorageService;
+
+    public ImageUploadController(ImageStorageService imageStorageService) {
+        this.imageStorageService = imageStorageService;
+    }
+
+    @PostMapping(
+        value = "/upload",
+        consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+    )
+    public ResponseEntity<Map<String, Object>> uploadImage(
+            @RequestParam("claimId") String claimId,
+            @RequestParam("file") MultipartFile file) {
+
+        if (claimId == null || claimId.isBlank()) {
+            return errorResponse("Claim ID is required");
+        }
+
+        if (file == null || file.isEmpty()) {
+            return errorResponse("Please upload an image");
+        }
+
+        if (file.getSize() > MAX_FILE_SIZE) {
+            return errorResponse("Image size must not exceed 5 MB");
+        }
+
+        String contentType = file.getContentType();
+
+        if (contentType == null || !ALLOWED_TYPES.contains(contentType)) {
+            return errorResponse("Only JPEG and PNG images are allowed");
+        }
+
+        try {
+            if (!hasValidImageSignature(file)) {
+                return errorResponse("Invalid image file content");
+            }
+
+            ImageMetadata metadata = imageStorageService.uploadImage(claimId, file);
+
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(Map.of(
+                        "service", "Image Management Service",
+                        "claimId", metadata.getClaimId(),
+                        "fileName", metadata.getOriginalFileName() == null
+                                ? "unknown" : metadata.getOriginalFileName(),
+                        "contentType", metadata.getContentType(),
+                        "fileSize", metadata.getFileSize(),
+                        "bucketName", metadata.getBucketName(),
+                        "s3Key", metadata.getS3Key(),
+                        "status", "UPLOADED",
+                        "message", "Image uploaded successfully to Amazon S3"
+                    ));
+
+        } catch (IOException exception) {
+            return errorResponse("Unable to read uploaded image");
+        } catch (RuntimeException exception) {
+            logger.error("Image upload failed while storing the image or metadata",
+                    exception);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of(
+                        "status", "FAILED",
+                        "error", "Image upload to cloud storage failed"
+                    ));
+        }
+    }
+
+    private boolean hasValidImageSignature(MultipartFile file)
+            throws IOException {
+
+        byte[] bytes = file.getBytes();
+
+        // JPEG signature: FF D8 FF
+        boolean isJpeg =
+                bytes.length >= 3 &&
+                (bytes[0] & 0xFF) == 0xFF &&
+                (bytes[1] & 0xFF) == 0xD8 &&
+                (bytes[2] & 0xFF) == 0xFF;
+
+        // PNG signature: 89 50 4E 47 0D 0A 1A 0A
+        byte[] pngSignature = {
+                (byte) 0x89, 0x50, 0x4E, 0x47,
+                0x0D, 0x0A, 0x1A, 0x0A
+        };
+
+        boolean isPng = bytes.length >= pngSignature.length;
+
+        if (isPng) {
+            for (int i = 0; i < pngSignature.length; i++) {
+                if (bytes[i] != pngSignature[i]) {
+                    isPng = false;
+                    break;
+                }
+            }
+        }
+
+        return ("image/jpeg".equals(file.getContentType()) && isJpeg)
+                || ("image/png".equals(file.getContentType()) && isPng);
+    }
+
+    private ResponseEntity<Map<String, Object>> errorResponse(
+            String message) {
+
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(Map.of(
+                    "status", "REJECTED",
+                    "error", message
+                ));
+    }
+}
