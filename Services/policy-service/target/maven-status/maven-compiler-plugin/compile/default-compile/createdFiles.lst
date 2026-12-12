@@ -1,2 +1,11 @@
 com\shieldmutual\policy\controller\HealthController.class
+com\shieldmutual\policy\exception\DuplicatePolicyNumberException.class
+com\shieldmutual\policy\controller\PolicyController.class
+com\shieldmutual\policy\repository\PolicyRepository.class
+com\shieldmutual\policy\exception\InvalidPolicyException.class
 com\shieldmutual\policy\PolicyServiceApplication.class
+com\shieldmutual\policy\entity\Policy.class
+com\shieldmutual\policy\exception\ApiError.class
+com\shieldmutual\policy\exception\PolicyNotFoundException.class
+com\shieldmutual\policy\exception\GlobalExceptionHandler.class
+com\shieldmutual\policy\service\PolicyService.class
