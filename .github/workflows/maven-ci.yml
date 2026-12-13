@@ -37,12 +37,4 @@ jobs:
       - name: Run Maven tests
         run: mvn -B -f services/${{ matrix.service }}/pom.xml test
 
-      - name: Show Image Service test failure details
-        if: always() && matrix.service == 'image-service'
-        run: |
-          echo "========== SUREFIRE TEST REPORTS =========="
-          if [ -d services/image-service/target/surefire-reports ]; then
-            find services/image-service/target/surefire-reports -maxdepth 1 -type f -exec sh -c 'echo "----- $1 -----"; cat "$1"' _ {} \;
-          else
-            echo "Surefire reports directory not found."
-          fi
+          https://github.com/pasindu18530/shield-mutual-insurance/actions/runs/49105985489/job/151054582804
