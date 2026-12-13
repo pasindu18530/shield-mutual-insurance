@@ -36,5 +36,3 @@ jobs:
 
       - name: Run Maven tests
         run: mvn -B -f services/${{ matrix.service }}/pom.xml test
-
-          https://github.com/pasindu18530/shield-mutual-insurance/actions/runs/49105985489/job/151054582804
