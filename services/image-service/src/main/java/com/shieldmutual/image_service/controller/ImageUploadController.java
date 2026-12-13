@@ -4,17 +4,23 @@ package com.shieldmutual.image_service.controller;
 import com.shieldmutual.image_service.service.ImageStorageService;
 import com.shieldmutual.image_service.entity.ImageMetadata;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/images")
@@ -28,9 +34,26 @@ public class ImageUploadController {
             Set.of("image/jpeg", "image/png");
 
     private final ImageStorageService imageStorageService;
+    private final RestClient restClient = RestClient.create();
+
+    @Value("${services.claim-service.url:}")
+    private String claimServiceUrl;
 
     public ImageUploadController(ImageStorageService imageStorageService) {
         this.imageStorageService = imageStorageService;
+    }
+
+    @GetMapping("/claim/{claimId}")
+    public ResponseEntity<List<ImageMetadata>> getImagesByClaimId(
+            @PathVariable("claimId") String claimId) {
+        return ResponseEntity.ok(imageStorageService.getImagesByClaimId(claimId));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<ImageMetadata> getImageById(@PathVariable("id") UUID id) {
+        return imageStorageService.getImageById(id)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
     }
 
     @PostMapping(
@@ -43,6 +66,22 @@ public class ImageUploadController {
 
         if (claimId == null || claimId.isBlank()) {
             return errorResponse("Claim ID is required");
+        }
+
+        if (claimServiceUrl != null && !claimServiceUrl.isBlank()) {
+            String trimmedClaimId = claimId.trim();
+            String lookupPath = isUuid(trimmedClaimId)
+                    ? "/api/claims/" + trimmedClaimId
+                    : "/api/claims/number/" + trimmedClaimId;
+            try {
+                restClient.get().uri(claimServiceUrl.trim() + lookupPath).retrieve().toBodilessEntity();
+            } catch (HttpClientErrorException.NotFound ex) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body(Map.of("status", "REJECTED", "error", "Claim not found: " + trimmedClaimId));
+            } catch (RestClientException ex) {
+                return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                        .body(Map.of("status", "FAILED", "error", "Unable to verify claim with Claim Service"));
+            }
         }
 
         if (file == null || file.isEmpty()) {
@@ -135,5 +174,14 @@ public class ImageUploadController {
                     "status", "REJECTED",
                     "error", message
                 ));
+    }
+
+    private boolean isUuid(String value) {
+        try {
+            UUID.fromString(value);
+            return true;
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
     }
 }

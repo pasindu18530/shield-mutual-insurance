@@ -1,5 +1,6 @@
 package com.shieldmutual.claim_service.service;
 
+import com.shieldmutual.claim_service.client.PolicyLookupClient;
 import com.shieldmutual.claim_service.dto.ClaimRequest;
 import com.shieldmutual.claim_service.dto.ClaimResponse;
 import com.shieldmutual.claim_service.dto.ClaimStatusUpdateRequest;
@@ -8,6 +9,7 @@ import com.shieldmutual.claim_service.entity.ClaimStatus;
 import com.shieldmutual.claim_service.exception.DuplicateResourceException;
 import com.shieldmutual.claim_service.exception.ResourceNotFoundException;
 import com.shieldmutual.claim_service.repository.ClaimRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,17 +27,29 @@ public class ClaimService {
     private static final DateTimeFormatter CLAIM_DATE_FORMAT = DateTimeFormatter.BASIC_ISO_DATE;
 
     private final ClaimRepository claimRepository;
+    private final PolicyLookupClient policyLookupClient;
 
     public ClaimService(ClaimRepository claimRepository) {
+        this(claimRepository, null);
+    }
+
+    @Autowired
+    public ClaimService(ClaimRepository claimRepository, PolicyLookupClient policyLookupClient) {
         this.claimRepository = claimRepository;
+        this.policyLookupClient = policyLookupClient;
     }
 
     public ClaimResponse createClaim(ClaimRequest request) {
+        String policyNumber = request.getPolicyNumber().trim();
+        if (policyLookupClient != null) {
+            policyLookupClient.verifyPolicyExists(policyNumber);
+        }
+
         String claimNumber = resolveClaimNumberForCreation(request.getClaimNumber());
 
         Claim claim = new Claim();
         claim.setClaimNumber(claimNumber);
-        claim.setPolicyNumber(request.getPolicyNumber().trim());
+        claim.setPolicyNumber(policyNumber);
         claim.setCustomerName(request.getCustomerName().trim());
         claim.setDescription(request.getDescription().trim());
         claim.setIncidentDate(request.getIncidentDate());

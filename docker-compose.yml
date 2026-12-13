@@ -1,0 +1,131 @@
+services:
+  policy-service:
+    build:
+      context: ./services/policy-service
+    image: shield-policy-service:1.0
+    container_name: shield-policy-container
+    ports:
+      - "8082:8082"
+    environment:
+      DB_URL: ${DB_URL}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8082/api/policies/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - shield-mutual-net
+
+  claim-service:
+    build:
+      context: ./services/claim-service
+    image: shield-claim-service:1.0
+    container_name: shield-claim-container
+    ports:
+      - "8081:8080"
+    environment:
+      DB_URL: ${DB_URL}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      POLICY_SERVICE_URL: http://policy-service:8082
+    depends_on:
+      policy-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/api/claims/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - shield-mutual-net
+
+  image-service:
+    build:
+      context: ./services/image-service
+    image: shield-image-service:1.0
+    container_name: shield-image-container
+    ports:
+      - "8083:8080"
+    environment:
+      DB_URL: ${DB_URL}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      AWS_REGION: ${AWS_REGION:-ap-southeast-2}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      CLAIM_SERVICE_URL: http://claim-service:8080
+    depends_on:
+      claim-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/api/images/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - shield-mutual-net
+
+  damage-assessment-service:
+    build:
+      context: ./services/damage-assessment-service
+    image: shield-damage-assessment-service:1.0
+    container_name: shield-damage-assessment-container
+    ports:
+      - "8084:8080"
+    environment:
+      DB_URL: ${DB_URL}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      CLAIM_SERVICE_URL: http://claim-service:8080
+      IMAGE_SERVICE_URL: http://image-service:8080
+    depends_on:
+      claim-service:
+        condition: service_healthy
+      image-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/api/assessments/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - shield-mutual-net
+
+  notification-service:
+    build:
+      context: ./services/notification-service
+    image: shield-notification-service:1.0
+    container_name: shield-notification-container
+    ports:
+      - "8085:8080"
+    environment:
+      DB_URL: ${DB_URL}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      CLAIM_SERVICE_URL: http://claim-service:8080
+    depends_on:
+      claim-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/api/notifications/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - shield-mutual-net
+
+networks:
+  shield-mutual-net:
+    driver: bridge

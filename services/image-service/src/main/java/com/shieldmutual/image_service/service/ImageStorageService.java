@@ -2,6 +2,8 @@
 package com.shieldmutual.image_service.service;
 
 import java.io.IOException;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.slf4j.Logger;
@@ -100,5 +102,13 @@ public class ImageStorageService {
             throw exception;
         }
 
+    }
+
+    public List<ImageMetadata> getImagesByClaimId(String claimId) {
+        return imageMetadataRepository.findByClaimIdOrderByUploadedAtDesc(claimId.trim());
+    }
+
+    public Optional<ImageMetadata> getImageById(UUID id) {
+        return imageMetadataRepository.findById(id);
     }
 }

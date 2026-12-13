@@ -24,3 +24,7 @@ management:
     web:
       exposure:
         include: health,info
+
+services:
+  claim-service:
+    url: ${CLAIM_SERVICE_URL:}

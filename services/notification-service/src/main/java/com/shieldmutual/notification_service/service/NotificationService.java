@@ -1,11 +1,13 @@
 package com.shieldmutual.notification_service.service;
 
+import com.shieldmutual.notification_service.client.ClaimLookupClient;
 import com.shieldmutual.notification_service.dto.CreateNotificationRequest;
 import com.shieldmutual.notification_service.dto.NotificationResponse;
 import com.shieldmutual.notification_service.dto.UpdateNotificationStatusRequest;
 import com.shieldmutual.notification_service.entity.Notification;
 import com.shieldmutual.notification_service.exception.NotificationNotFoundException;
 import com.shieldmutual.notification_service.repository.NotificationRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,14 +19,26 @@ import java.util.UUID;
 public class NotificationService {
 
     private final NotificationRepository notificationRepository;
+    private final ClaimLookupClient claimLookupClient;
 
     public NotificationService(NotificationRepository notificationRepository) {
+        this(notificationRepository, null);
+    }
+
+    @Autowired
+    public NotificationService(NotificationRepository notificationRepository, ClaimLookupClient claimLookupClient) {
         this.notificationRepository = notificationRepository;
+        this.claimLookupClient = claimLookupClient;
     }
 
     public NotificationResponse createNotification(CreateNotificationRequest request) {
+        String claimId = request.getClaimId().trim();
+        if (claimLookupClient != null) {
+            claimLookupClient.verifyClaimExists(claimId);
+        }
+
         Notification notification = new Notification();
-        notification.setClaimId(request.getClaimId().trim());
+        notification.setClaimId(claimId);
         notification.setRecipient(request.getRecipient().trim());
         notification.setMessage(request.getMessage().trim());
         notification.setNotificationType(request.getNotificationType().trim().toUpperCase());

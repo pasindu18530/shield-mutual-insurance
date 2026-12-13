@@ -30,3 +30,7 @@ management:
     web:
       exposure:
         include: health,info
+
+services:
+  policy-service:
+    url: ${POLICY_SERVICE_URL:}

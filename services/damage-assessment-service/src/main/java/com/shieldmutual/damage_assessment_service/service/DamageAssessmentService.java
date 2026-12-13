@@ -1,5 +1,6 @@
 package com.shieldmutual.damage_assessment_service.service;
 
+import com.shieldmutual.damage_assessment_service.client.ServiceReferenceClient;
 import com.shieldmutual.damage_assessment_service.dto.CreateAssessmentRequest;
 import com.shieldmutual.damage_assessment_service.dto.DamageAssessmentResponse;
 import com.shieldmutual.damage_assessment_service.dto.UpdateAssessmentRequest;
@@ -7,6 +8,7 @@ import com.shieldmutual.damage_assessment_service.dto.UpdateAssessmentStatusRequ
 import com.shieldmutual.damage_assessment_service.entity.DamageAssessment;
 import com.shieldmutual.damage_assessment_service.exception.AssessmentNotFoundException;
 import com.shieldmutual.damage_assessment_service.repository.DamageAssessmentRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,15 +20,29 @@ import java.util.UUID;
 public class DamageAssessmentService {
 
     private final DamageAssessmentRepository repository;
+    private final ServiceReferenceClient referenceClient;
 
     public DamageAssessmentService(DamageAssessmentRepository repository) {
+        this(repository, null);
+    }
+
+    @Autowired
+    public DamageAssessmentService(DamageAssessmentRepository repository, ServiceReferenceClient referenceClient) {
         this.repository = repository;
+        this.referenceClient = referenceClient;
     }
 
     public DamageAssessmentResponse createAssessment(CreateAssessmentRequest request) {
+        String claimId = request.getClaimId().trim();
+        String imageId = request.getImageId().trim();
+        if (referenceClient != null) {
+            referenceClient.verifyClaimExists(claimId);
+            referenceClient.verifyImageReference(claimId, imageId);
+        }
+
         DamageAssessment assessment = new DamageAssessment();
-        assessment.setClaimId(request.getClaimId().trim());
-        assessment.setImageId(request.getImageId().trim());
+        assessment.setClaimId(claimId);
+        assessment.setImageId(imageId);
         assessment.setDamageDescription(request.getDamageDescription().trim());
         assessment.setDamageSeverity(request.getDamageSeverity().trim().toUpperCase());
         assessment.setEstimatedCost(request.getEstimatedCost());
