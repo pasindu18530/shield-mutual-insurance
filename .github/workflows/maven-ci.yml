@@ -35,4 +35,7 @@ jobs:
           cache: maven
 
       - name: Run Maven tests
+        env:
+          SQS_QUEUE_URL: https://sqs.ap-southeast-2.amazonaws.com/000000000000/ci-test-queue
+          AWS_REGION: ap-southeast-2
         run: mvn -B -f services/${{ matrix.service }}/pom.xml test
