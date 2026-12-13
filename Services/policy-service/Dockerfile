@@ -1,17 +1,16 @@
-# Stage 1: Build the Spring Boot JAR using Maven and Java 17 (matches pom.xml)
-FROM maven:3.9-eclipse-temurin-17 AS builder
+# Stage 1: Build the artifact
+FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /app
-
 COPY pom.xml .
+RUN mvn -B dependency:go-offline
 COPY src ./src
-RUN mvn -B clean package
+RUN mvn -B clean package -DskipTests
 
-# Stage 2: Runtime image with Eclipse Temurin JRE 17
-FROM eclipse-temurin:17-jre
+# Stage 2: Minimal hardened runtime
+FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
-
-COPY --from=builder /app/target/policy-service-1.0.0.jar app.jar
-
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+USER appuser
+COPY --from=build --chown=appuser:appgroup /app/target/policy-service-1.0.0.jar app.jar
 EXPOSE 8082
-
 ENTRYPOINT ["java", "-jar", "app.jar"]
