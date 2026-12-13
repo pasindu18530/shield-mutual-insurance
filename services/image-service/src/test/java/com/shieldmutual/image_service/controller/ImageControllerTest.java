@@ -2,6 +2,7 @@ package com.shieldmutual.image_service.controller;
 
 import com.shieldmutual.image_service.entity.ImageMetadata;
 import com.shieldmutual.image_service.service.ImageStorageService;
+import com.shieldmutual.image_service.service.SqsMessagePublisher;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -25,6 +26,9 @@ class ImageControllerTest {
 
     @MockitoBean
     private ImageStorageService imageStorageService;
+
+    @MockitoBean
+    private SqsMessagePublisher sqsMessagePublisher;
 
     @Test
     void healthEndpoint_returnsUp() throws Exception {
