@@ -1,0 +1,28 @@
+# Build artifacts
+target/
+
+# Version control & IDE files
+.git/
+.gitignore
+.idea/
+.vscode/
+*.iml
+
+# Logs
+*.log
+
+# Environment and credentials files
+.env
+.env.*
+*.pem
+*.key
+*.crt
+*.p12
+*.jks
+*credentials*
+secrets/
+.aws/
+
+# OS files
+.DS_Store
+Thumbs.db
