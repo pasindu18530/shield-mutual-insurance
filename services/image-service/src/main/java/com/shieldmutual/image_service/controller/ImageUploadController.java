@@ -2,6 +2,7 @@
 package com.shieldmutual.image_service.controller;
 
 import com.shieldmutual.image_service.service.ImageStorageService;
+import com.shieldmutual.image_service.service.SqsMessagePublisher;
 import com.shieldmutual.image_service.entity.ImageMetadata;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -34,13 +35,17 @@ public class ImageUploadController {
             Set.of("image/jpeg", "image/png");
 
     private final ImageStorageService imageStorageService;
+    private final SqsMessagePublisher sqsMessagePublisher;
     private final RestClient restClient = RestClient.create();
 
     @Value("${services.claim-service.url:}")
     private String claimServiceUrl;
 
-    public ImageUploadController(ImageStorageService imageStorageService) {
+    public ImageUploadController(
+            ImageStorageService imageStorageService,
+            SqsMessagePublisher sqsMessagePublisher) {
         this.imageStorageService = imageStorageService;
+        this.sqsMessagePublisher = sqsMessagePublisher;
     }
 
     @GetMapping("/claim/{claimId}")
@@ -105,6 +110,21 @@ public class ImageUploadController {
 
             ImageMetadata metadata = imageStorageService.uploadImage(claimId, file);
 
+            String queueMessageId;
+            try {
+                queueMessageId = sqsMessagePublisher.publishImageUploaded(metadata);
+            } catch (RuntimeException queueException) {
+                logger.error("Image saved to S3 and RDS, but SQS publishing failed",
+                        queueException);
+                return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                        .body(Map.of(
+                            "status", "UPLOADED_QUEUE_FAILED",
+                            "metadataId", metadata.getId().toString(),
+                            "s3Key", metadata.getS3Key(),
+                            "message", "Image uploaded successfully, but processing could not be queued"
+                        ));
+            }
+
             return ResponseEntity.status(HttpStatus.CREATED)
                     .body(Map.of(
                         "service", "Image Management Service",
@@ -115,8 +135,9 @@ public class ImageUploadController {
                         "fileSize", metadata.getFileSize(),
                         "bucketName", metadata.getBucketName(),
                         "s3Key", metadata.getS3Key(),
-                        "status", "UPLOADED",
-                        "message", "Image uploaded successfully to Amazon S3"
+                        "status", "QUEUED",
+                        "queueMessageId", queueMessageId,
+                        "message", "Image uploaded to S3 and queued for asynchronous processing"
                     ));
 
         } catch (IOException exception) {

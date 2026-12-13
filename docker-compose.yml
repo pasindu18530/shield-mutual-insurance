@@ -57,8 +57,7 @@ services:
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
       AWS_REGION: ${AWS_REGION:-ap-southeast-2}
-      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
-      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      SQS_QUEUE_URL: ${SQS_QUEUE_URL}
       CLAIM_SERVICE_URL: http://claim-service:8080
     depends_on:
       claim-service:
