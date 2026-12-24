@@ -11,7 +11,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import org.hibernate.annotations.CreationTimestamp;
 
+// Marks this class as a JPA entity that represents a database table
 @Entity
+// Maps this entity to the "policies" table in the database
 @Table(name = "policies")
 public class Policy {
 
